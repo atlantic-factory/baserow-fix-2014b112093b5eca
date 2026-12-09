@@ -811,6 +811,39 @@ def test_self_link_update_statements_also_update_rows_linking_to_starting_rows(
     assert updates[0].row_ids == [row_b.id]
 
 
+@pytest.mark.django_db
+def test_self_link_last_hop_also_updates_rows_linked_to_starting_rows(data_fixture):
+    users, entries, users_link = data_fixture.create_two_linked_tables()
+    self_link = data_fixture.create_link_row_field(
+        table=entries, link_row_table=entries
+    )
+    users_field = data_fixture.create_text_field(name="other", table=users)
+    users_model = users.get_model()
+
+    entry = entries.get_model().objects.create()
+    user_row = users_model.objects.create(**{users_field.db_column: "unchanged"})
+    unrelated = users_model.objects.create(**{users_field.db_column: "unchanged"})
+    getattr(user_row, users_link.db_column).add(entry.id)
+
+    update_collector = FieldUpdateCollector(entries, starting_row_ids=[entry.id])
+    update_collector.add_field_with_pending_update_statement(
+        users_field,
+        Value("changed"),
+        via_path_to_starting_table=[self_link, users_link],
+    )
+    update_collector.apply_updates_and_get_updated_fields(FieldCache())
+
+    # No entry links to the starting entry via the self-link, but its own cells
+    # changed, so the users linked to it must be recalculated.
+    user_row.refresh_from_db()
+    unrelated.refresh_from_db()
+    assert getattr(user_row, users_field.db_column) == "changed"
+    assert getattr(unrelated, users_field.db_column) == "unchanged"
+
+    updates = update_collector.get_dependant_rows_updates()
+    assert [(u.table.id, u.row_ids) for u in updates] == [(users.id, [user_row.id])]
+
+
 class _CascadeIntoFilteredView:
     """Rows linked to a starting row, in a table whose public view filters them."""
 
@@ -909,6 +942,7 @@ def _create_rows_linked_through_each_path_shape(
     paths = {"self": [self_link], "middle": [middle_link]}
     paths["end"] = [end_link, middle_link]
     paths["middle_and_back"] = [middle_link, middle_link.link_row_related_field]
+    paths["middle_via_self"] = [middle_link, self_link]
     models = {table.id: table.get_model() for table in (start, middle, end)}
     rows: Dict[str, GeneratedTableModel] = {}
     for name, path_name, linked_row_names in [
@@ -947,6 +981,7 @@ def _create_rows_linked_through_each_path_shape(
         ("middle", ["start", "other_start"], False, ["linked", "linked_to_both"]),
         ("end", ["other_start"], False, ["linked_twice"]),
         ("middle_and_back", ["linked"], False, ["linked", "linked_to_both"]),
+        ("middle_via_self", ["start"], False, ["linked", "linked_to_both"]),
     ],
     ids=[
         "one_hop",
@@ -957,6 +992,7 @@ def _create_rows_linked_through_each_path_shape(
         "row_linked_to_several_starting_rows",
         "orphaned_relation_of_a_permanently_deleted_middle_row",
         "link_and_back_through_the_lazily_built_reverse_relation",
+        "self_link_as_the_last_of_two_hops",
     ],
 )
 def test_snapshot_statement_selects_the_cascade_filter_rows(

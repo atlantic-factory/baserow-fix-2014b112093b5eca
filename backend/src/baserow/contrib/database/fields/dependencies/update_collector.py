@@ -678,6 +678,17 @@ class PathBasedUpdateStatementCollector:
                 model, path_to_starting_table, starting_row_ids
             )
         ]
+        last_link = path_to_starting_table[-1]
+        if (
+            len(path_to_starting_table) > 1
+            and last_link.link_row_table_id == last_link.table_id
+        ):
+            # Rows linked to the starting rows themselves, skipping the self-link.
+            filters.append(
+                self._filter_for_rows_linked_through_path(
+                    model, path_to_starting_table[:-1], starting_row_ids
+                )
+            )
         # Keyed by the starting table's side of the link.
         deleted_row_ids = (deleted_m2m_rels_per_link_field or {}).get(
             path_to_starting_table[-1].link_row_related_field_id
@@ -915,6 +926,19 @@ class PathBasedUpdateStatementCollector:
             # starting rows and the starting rows themselves (their own cells
             # read through the link).
             filters.append(Q(id__in=starting_row_ids))
+        last_link = path_to_starting_table[-1]
+        if (
+            len(path_to_starting_table) > 1
+            and last_link.link_row_table_id == last_link.table_id
+        ):
+            # The starting rows' own cells read through the self-link, so the rows
+            # linked to them through the rest of the path are affected too, even
+            # when no row links to them via the self-link anymore.
+            head_column = (
+                "__".join([p.db_column for p in path_to_starting_table[:-1]])
+                + "__id__in"
+            )
+            filters.append(Q(**{head_column: starting_row_ids}))
         deleted_q = self._include_rows_connected_to_deleted_m2m_relationships(
             deleted_m2m_rels_per_link_field,
             path_to_starting_table,
