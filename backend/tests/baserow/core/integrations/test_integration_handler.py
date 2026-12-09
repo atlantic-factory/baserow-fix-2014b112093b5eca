@@ -19,6 +19,7 @@ from baserow.core.integrations.registries import (
     IntegrationType,
     integration_type_registry,
 )
+from baserow.core.integrations.types import IntegrationUsage
 from baserow.core.registries import ImportExportConfig, application_type_registry
 from baserow.core.trash.handler import TrashHandler
 from baserow.core.utils import MirrorDict
@@ -148,6 +149,80 @@ def test_get_usable_integrations_of_a_published_copy(data_fixture):
     integrations = IntegrationHandler().get_usable_integrations(published_builder)
 
     assert [i.id for i in integrations] == [own.id]
+
+
+@pytest.mark.django_db
+def test_get_integration_usage(data_fixture):
+    workspace = data_fixture.create_workspace()
+    integration = data_fixture.create_local_baserow_integration(
+        application=data_fixture.create_shared_application(workspace=workspace)
+    )
+
+    def use_in_a_data_source(builder):
+        return data_fixture.create_builder_local_baserow_list_rows_data_source(
+            page=data_fixture.create_builder_page(builder=builder),
+            integration=integration,
+        )
+
+    builder = data_fixture.create_builder_application(workspace=workspace)
+    use_in_a_data_source(builder)
+    use_in_a_data_source(builder)
+    data_fixture.create_user_source_with_first_type(
+        application=builder, integration=integration
+    )
+    automation = data_fixture.create_automation_application(workspace=workspace)
+    data_fixture.create_local_baserow_rows_created_trigger_node(
+        workflow=data_fixture.create_automation_workflow(
+            automation=automation, create_trigger=False
+        ),
+        service_kwargs={"integration": integration},
+    )
+
+    # Not counted: a trashed service and user source, a trashed application, a
+    # published copy, which has its own copy of the integration, and the use of
+    # another integration.
+    trashed_data_source = use_in_a_data_source(builder)
+    trashed_data_source.service.trashed = True
+    trashed_data_source.service.save()
+    data_fixture.create_user_source_with_first_type(
+        application=builder, integration=integration, trashed=True
+    )
+    trashed_builder = data_fixture.create_builder_application(workspace=workspace)
+    use_in_a_data_source(trashed_builder)
+    data_fixture.create_user_source_with_first_type(
+        application=trashed_builder, integration=integration
+    )
+    trashed_builder.trashed = True
+    trashed_builder.save()
+    published_builder = data_fixture.create_builder_application(workspace=None)
+    data_fixture.create_builder_custom_domain(
+        builder=builder, published_to=published_builder
+    )
+    use_in_a_data_source(published_builder)
+    data_fixture.create_user_source_with_first_type(
+        application=published_builder, integration=integration
+    )
+    data_fixture.create_builder_local_baserow_list_rows_data_source(
+        page=data_fixture.create_builder_page(
+            builder=data_fixture.create_builder_application(workspace=workspace)
+        ),
+        integration=data_fixture.create_local_baserow_integration(application=builder),
+    )
+
+    assert IntegrationHandler().get_integration_usage(integration) == (
+        IntegrationUsage(services=3, user_sources=1, applications=2)
+    )
+
+
+@pytest.mark.django_db
+def test_get_integration_usage_of_an_unused_integration(data_fixture):
+    integration = data_fixture.create_local_baserow_integration(
+        application=data_fixture.create_shared_application()
+    )
+
+    assert IntegrationHandler().get_integration_usage(integration) == (
+        IntegrationUsage(services=0, user_sources=0, applications=0)
+    )
 
 
 @pytest.mark.django_db

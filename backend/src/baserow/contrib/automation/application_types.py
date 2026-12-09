@@ -57,6 +57,11 @@ class AutomationApplicationType(ApplicationType):
             published_from__automation__workspace_id=workspace.id
         )
 
+    def get_service_application_lookups(self) -> List[str]:
+        """The nodes of the workflows hold the services."""
+
+        return ["automation_workflow_node__workflow__automation"]
+
     def get_formula_examples(self, user, target):
         """Build examples for a automation filter target without invoking a model."""
         from baserow.contrib.automation.tools.formula_examples import WorkflowExamples

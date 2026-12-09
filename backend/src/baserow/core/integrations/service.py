@@ -32,7 +32,11 @@ from baserow.core.integrations.signals import (
     integration_orders_recalculated,
     integration_updated,
 )
-from baserow.core.integrations.types import IntegrationForUpdate, UpdatedIntegration
+from baserow.core.integrations.types import (
+    IntegrationForUpdate,
+    IntegrationUsage,
+    UpdatedIntegration,
+)
 from baserow.core.models import Application, SharedApplication, Workspace
 from baserow.core.registries import application_type_registry
 from baserow.core.trash.handler import TrashHandler
@@ -532,6 +536,28 @@ class IntegrationService:
             None if self.handler.is_shared_application(application) else application
         )
         TrashHandler.trash(user, application.workspace, trash_application, integration)
+
+    def get_integration_usage(
+        self, user: AbstractUser, integration: Integration
+    ) -> IntegrationUsage:
+        """
+        Counts what uses the integration, see
+        `IntegrationHandler.get_integration_usage`. It's what deleting the
+        integration breaks, so only someone who may delete it can ask.
+
+        :param user: The user asking.
+        :param integration: The integration.
+        :return: The number of services, user sources and applications using it.
+        """
+
+        self.check_integration_permission(
+            user,
+            integration,
+            DeleteIntegrationOperationType.type,
+            DeleteWorkspaceIntegrationOperationType.type,
+        )
+
+        return self.handler.get_integration_usage(integration)
 
     def move_integration(
         self,

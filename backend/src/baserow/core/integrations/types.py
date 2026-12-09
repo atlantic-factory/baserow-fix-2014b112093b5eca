@@ -26,6 +26,15 @@ class UpdatedIntegration:
 
 
 @dataclass
+class IntegrationUsage:
+    """What uses an integration, see `IntegrationHandler.get_integration_usage`."""
+
+    services: int
+    user_sources: int
+    applications: int
+
+
+@dataclass
 class IntegrationExport:
     """References collected by the consumers included in one application export."""
 

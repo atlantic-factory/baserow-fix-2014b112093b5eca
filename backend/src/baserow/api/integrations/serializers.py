@@ -113,3 +113,16 @@ class WorkspaceIntegrationsSerializer(serializers.Serializer):
         many=True,
         help_text="The workspace integrations the application can use.",
     )
+
+
+class IntegrationUsageSerializer(serializers.Serializer):
+    services = serializers.IntegerField(
+        help_text="The number of services that use the integration."
+    )
+    user_sources = serializers.IntegerField(
+        help_text="The number of user sources that use the integration."
+    )
+    applications = serializers.IntegerField(
+        help_text="The number of applications these services and user sources "
+        "belong to."
+    )

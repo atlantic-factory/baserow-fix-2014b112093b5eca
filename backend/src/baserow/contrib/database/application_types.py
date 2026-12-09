@@ -133,6 +133,21 @@ class DatabaseApplicationType(ApplicationType):
             for action_type in database_workflow_action_type_registry.get_all()
         )
 
+    def get_service_application_lookups(self) -> List[str]:
+        """The actions of the button fields hold the services."""
+
+        from .workflow_actions.models import DatabaseWorkflowServiceAction
+        from .workflow_actions.registries import (
+            database_workflow_action_type_registry,
+        )
+
+        return [
+            action_type.model_class._meta.get_field("service").related_query_name()
+            + "__field__table__database"
+            for action_type in database_workflow_action_type_registry.get_all()
+            if issubclass(action_type.model_class, DatabaseWorkflowServiceAction)
+        ]
+
     def pre_delete(self, database):
         """
         When a database is deleted we must also delete the related tables via the table

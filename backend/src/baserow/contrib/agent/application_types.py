@@ -64,6 +64,11 @@ class AgentApplicationType(ApplicationType):
     request_serializer_mixins = []
     supports_integrations = True
 
+    def get_service_application_lookups(self) -> list[str]:
+        """The actions and the triggers of the agent hold the services."""
+
+        return ["agent_action__agent", "agent_trigger__agent"]
+
     @staticmethod
     def _includes_conversations(import_export_config: ImportExportConfig) -> bool:
         """

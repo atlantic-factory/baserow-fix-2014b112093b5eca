@@ -28,6 +28,13 @@ export default (client) => {
     delete(integrationId) {
       return client.delete(`integration/${integrationId}/`)
     },
+    /**
+     * How many services and user sources use the integration, and in how many
+     * applications: what deleting it breaks.
+     */
+    fetchUsage(integrationId) {
+      return client.get(`integration/${integrationId}/usage/`)
+    },
     move(integrationId, beforeId) {
       return client.patch(`integration/${integrationId}/move/`, {
         before_id: beforeId,
