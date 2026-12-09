@@ -46,9 +46,17 @@ export default {
   },
   methods: {
     /**
-     * Overrides the method in the tableFields mixin
+     * Overrides the method in the tableFields mixin. The fields of the saved
+     * table are not loaded when the service says the reader may not see it,
+     * as the request would only be rejected and raise a permission error.
      */
     getTableId() {
+      if (
+        this.service?.table_accessible === false &&
+        this.service.table_id === this.values.table_id
+      ) {
+        return null
+      }
       return this.values.table_id
     },
   },

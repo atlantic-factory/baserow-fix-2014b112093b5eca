@@ -1,0 +1,9 @@
+{
+    "type": "bug",
+    "message": "Opening an automation step on a table the user may not see no longer shows a permission error",
+    "issue_origin": "github",
+    "issue_number": 6738,
+    "domain": "automation",
+    "bullet_points": [],
+    "created_at": "2026-12-09"
+}
