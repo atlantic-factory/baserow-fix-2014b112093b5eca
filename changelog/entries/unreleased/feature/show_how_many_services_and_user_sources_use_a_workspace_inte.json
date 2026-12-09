@@ -1,0 +1,9 @@
+{
+    "type": "feature",
+    "message": "Show how many services and user sources use a workspace integration before deleting it",
+    "issue_origin": "github",
+    "issue_number": null,
+    "domain": "integration",
+    "bullet_points": [],
+    "created_at": "2026-12-09"
+}

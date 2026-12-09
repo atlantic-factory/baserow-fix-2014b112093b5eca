@@ -2175,7 +2175,15 @@
     "emptyDescription": "Create an integration here to set it up once and use it in every builder in this workspace.",
     "emptyReadOnlyDescription": "Workspace admins can add integrations here for builders in this workspace to use.",
     "deleteTitle": "Delete integration",
-    "deleteMessage": "Every builder in this workspace that uses {name} loses this integration until it's restored from the trash. Published applications and automation workflows keep their own copy until they're published again."
+    "deleteMessage": "Every builder in this workspace that uses {name} loses this integration until it's restored from the trash. Published applications and automation workflows keep their own copy until they're published again.",
+    "usage": "Used by {uses} in {applications}.",
+    "usageAnd": "{services} and {userSources}",
+    "usageServices": "{count} service | {count} services",
+    "usageUserSources": "{count} user source | {count} user sources",
+    "usageApplications": "{count} application | {count} applications",
+    "usageNone": "No service or user source uses this integration.",
+    "usageLoading": "Checking what uses this integration...",
+    "usageError": "Could not check what uses this integration."
   },
   "managementPages": {
     "you": "You"

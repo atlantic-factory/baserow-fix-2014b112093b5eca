@@ -2,6 +2,7 @@ from django.urls import re_path
 
 from baserow.api.integrations.views import (
     IntegrationsView,
+    IntegrationUsageView,
     IntegrationView,
     MoveIntegrationView,
     WorkspaceIntegrationsView,
@@ -24,6 +25,11 @@ urlpatterns = [
         r"integration/(?P<integration_id>[0-9]+)/$",
         IntegrationView.as_view(),
         name="item",
+    ),
+    re_path(
+        r"integration/(?P<integration_id>[0-9]+)/usage/$",
+        IntegrationUsageView.as_view(),
+        name="usage",
     ),
     re_path(
         r"integration/(?P<integration_id>[0-9]+)/move/$",

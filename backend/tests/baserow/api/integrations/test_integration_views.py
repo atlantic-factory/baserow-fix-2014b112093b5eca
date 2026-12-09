@@ -828,6 +828,49 @@ def test_delete_integration_integration_not_exist(api_client, data_fixture):
 
 
 @pytest.mark.django_db
+def test_get_workspace_integration_usage(api_client, data_fixture):
+    admin, admin_token = data_fixture.create_user_and_token()
+    member, member_token = data_fixture.create_user_and_token()
+    workspace = data_fixture.create_workspace(user=admin, members=[member])
+    integration = data_fixture.create_local_baserow_integration(
+        application=data_fixture.create_shared_application(workspace=workspace)
+    )
+    for _ in range(2):
+        builder = data_fixture.create_builder_application(workspace=workspace)
+        for _ in range(2):
+            data_fixture.create_builder_local_baserow_list_rows_data_source(
+                page=data_fixture.create_builder_page(builder=builder),
+                integration=integration,
+            )
+    data_fixture.create_user_source_with_first_type(
+        application=builder, integration=integration
+    )
+
+    url = reverse("api:integrations:usage", kwargs={"integration_id": integration.id})
+    response = api_client.get(url, HTTP_AUTHORIZATION=f"JWT {admin_token}")
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json() == {"services": 4, "user_sources": 1, "applications": 2}
+
+    # Only someone who may delete the integration may ask what uses it.
+    response = api_client.get(url, HTTP_AUTHORIZATION=f"JWT {member_token}")
+
+    assert response.status_code == HTTP_401_UNAUTHORIZED
+    assert response.json()["error"] == "PERMISSION_DENIED"
+
+
+@pytest.mark.django_db
+def test_get_integration_usage_integration_not_exist(api_client, data_fixture):
+    user, token = data_fixture.create_user_and_token()
+
+    url = reverse("api:integrations:usage", kwargs={"integration_id": 0})
+    response = api_client.get(url, HTTP_AUTHORIZATION=f"JWT {token}")
+
+    assert response.status_code == HTTP_404_NOT_FOUND
+    assert response.json()["error"] == "ERROR_INTEGRATION_DOES_NOT_EXIST"
+
+
+@pytest.mark.django_db
 def test_get_integrations_context_data_present_when_databases_raises(
     api_client, data_fixture
 ):

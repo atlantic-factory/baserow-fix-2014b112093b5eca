@@ -180,6 +180,7 @@
 
 <script>
 import { notifyIf } from '@baserow/modules/core/utils/error'
+import IntegrationService from '@baserow/modules/core/services/integration'
 import ConfirmModal from '@baserow/modules/core/components/modals/ConfirmModal'
 import IntegrationCreateEditModal from '@baserow/modules/core/components/integrations/IntegrationCreateEditModal'
 import IntegrationTableRow from './IntegrationTableRow'
@@ -212,6 +213,9 @@ export default {
       // along with the form component it returns.
       createIntegrationTypeName: null,
       integrationToDelete: null,
+      // What uses the integration to delete, once fetched.
+      usage: null,
+      usageFailed: false,
       deleting: false,
     }
   },
@@ -266,8 +270,37 @@ export default {
       })
     },
     deleteMessage() {
-      return this.$t('workspaceIntegrations.deleteMessage', {
+      const message = this.$t('workspaceIntegrations.deleteMessage', {
         name: this.integrationToDelete?.name || '',
+      })
+      return `${this.usageMessage} ${message}`
+    },
+    usageMessage() {
+      if (this.usageFailed) return this.$t('workspaceIntegrations.usageError')
+      if (!this.usage) return this.$t('workspaceIntegrations.usageLoading')
+      const { services, user_sources: userSources, applications } = this.usage
+      if (!services && !userSources) {
+        return this.$t('workspaceIntegrations.usageNone')
+      }
+      const parts = [
+        services &&
+          this.$t('workspaceIntegrations.usageServices', { count: services }),
+        userSources &&
+          this.$t('workspaceIntegrations.usageUserSources', {
+            count: userSources,
+          }),
+      ].filter(Boolean)
+      return this.$t('workspaceIntegrations.usage', {
+        uses:
+          parts.length > 1
+            ? this.$t('workspaceIntegrations.usageAnd', {
+                services: parts[0],
+                userSources: parts[1],
+              })
+            : parts[0],
+        applications: this.$t('workspaceIntegrations.usageApplications', {
+          count: applications,
+        }),
       })
     },
   },
@@ -343,9 +376,23 @@ export default {
       await this.$nextTick()
       this.$refs.createModal.show()
     },
-    confirmDelete() {
-      this.integrationToDelete = this.focusedIntegration
+    async confirmDelete() {
+      const integration = this.focusedIntegration
+      this.integrationToDelete = integration
+      this.usage = null
+      this.usageFailed = false
       this.$refs.deleteModal.show()
+      try {
+        const { data } = await IntegrationService(this.$client).fetchUsage(
+          integration.id
+        )
+        // A late answer must not describe another integration.
+        if (this.integrationToDelete?.id === integration.id) this.usage = data
+      } catch {
+        if (this.integrationToDelete?.id === integration.id) {
+          this.usageFailed = true
+        }
+      }
     },
     async deleteIntegration() {
       this.deleting = true

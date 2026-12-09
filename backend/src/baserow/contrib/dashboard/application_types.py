@@ -59,6 +59,11 @@ class DashboardApplicationType(ApplicationType):
     lets_services_choose_integrations = False
     data_provider_type_registry = dashboard_data_provider_type_registry
 
+    def get_service_application_lookups(self) -> list[str]:
+        """The data sources of the dashboard hold the services."""
+
+        return ["dashboard_data_source__dashboard"]
+
     def get_api_urls(self):
         from .api import urls as api_urls
 

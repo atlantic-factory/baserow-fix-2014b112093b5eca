@@ -30,10 +30,12 @@ from baserow.core.models import (
     SharedApplication,
 )
 from baserow.core.registries import ImportExportConfig, application_type_registry
+from baserow.core.services.models import Service
 from baserow.core.storage import ExportZipFile
+from baserow.core.user_sources.models import UserSource
 from baserow.core.utils import extract_allowed
 
-from .types import IntegrationExport, IntegrationForUpdate
+from .types import IntegrationExport, IntegrationForUpdate, IntegrationUsage
 
 
 class IntegrationHandler:
@@ -318,6 +320,46 @@ class IntegrationHandler:
             return False
 
         return True
+
+    def get_integration_usage(self, integration: Integration) -> IntegrationUsage:
+        """
+        Counts the services and the user sources that use the integration, and the
+        applications they belong to, which is what deleting it breaks. Trashed
+        services and user sources aren't counted, nor those of a trashed
+        application. Neither are those of a published copy or a snapshot, which
+        have no workspace: a published copy has its own copy of a workspace
+        integration, and a snapshot only refers to it to restore it.
+
+        :param integration: The integration.
+        :return: The number of services, user sources and applications.
+        """
+
+        def of_live_applications(queryset: QuerySet, lookup: str) -> QuerySet:
+            return queryset.filter(
+                integration=integration,
+                **{f"{lookup}__workspace__isnull": False, f"{lookup}__trashed": False},
+            ).values_list("id", lookup)
+
+        services = [
+            of_live_applications(Service.objects.order_by(), lookup)
+            for application_type in application_type_registry.get_all()
+            for lookup in application_type.get_service_application_lookups()
+        ]
+        service_rows = (
+            set(services[0].union(*services[1:], all=True)) if services else set()
+        )
+        user_source_rows = set(
+            of_live_applications(UserSource.objects.order_by(), "application")
+        )
+
+        return IntegrationUsage(
+            services=len(service_rows),
+            user_sources=len(user_source_rows),
+            applications=len(
+                {application_id for _, application_id in service_rows}
+                | {application_id for _, application_id in user_source_rows}
+            ),
+        )
 
     def get_integration_for_update(
         self, integration_id: int, base_queryset: Optional[QuerySet] = None

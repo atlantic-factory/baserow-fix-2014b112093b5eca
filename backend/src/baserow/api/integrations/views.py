@@ -27,6 +27,7 @@ from baserow.api.integrations.errors import (
 from baserow.api.integrations.serializers import (
     CreateIntegrationSerializer,
     IntegrationSerializer,
+    IntegrationUsageSerializer,
     MoveIntegrationSerializer,
     UpdateIntegrationSerializer,
     WorkspaceIntegrationsSerializer,
@@ -363,6 +364,48 @@ class IntegrationView(APIView):
         DeleteIntegrationActionType.do(request.user, integration)
 
         return Response(status=204)
+
+
+class IntegrationUsageView(APIView):
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="integration_id",
+                location=OpenApiParameter.PATH,
+                type=OpenApiTypes.INT,
+                description="The id of the integration",
+            ),
+        ],
+        tags=["Integrations"],
+        operation_id="get_application_integration_usage",
+        description=(
+            "Counts the services and the user sources that use the integration, "
+            "and the applications they belong to: what deleting the integration "
+            "breaks. Trashed applications aren't counted, nor published copies, "
+            "which have their own copy of a workspace integration. Only someone "
+            "who may delete the integration may ask."
+        ),
+        responses={
+            200: IntegrationUsageSerializer,
+            404: get_error_schema(["ERROR_INTEGRATION_DOES_NOT_EXIST"]),
+        },
+    )
+    @map_exceptions(
+        {
+            IntegrationDoesNotExist: ERROR_INTEGRATION_DOES_NOT_EXIST,
+        }
+    )
+    def get(self, request, integration_id: int):
+        """
+        Responds with what uses the integration.
+        """
+
+        integration = IntegrationHandler().get_integration(
+            integration_id, specific=False
+        )
+        usage = IntegrationService().get_integration_usage(request.user, integration)
+
+        return Response(IntegrationUsageSerializer(usage).data)
 
 
 class MoveIntegrationView(APIView):

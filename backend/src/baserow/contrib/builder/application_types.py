@@ -33,6 +33,12 @@ from baserow.contrib.builder.pages.models import Page
 from baserow.contrib.builder.theme.handler import ThemeHandler
 from baserow.contrib.builder.theme.registries import theme_config_block_registry
 from baserow.contrib.builder.types import BuilderDict
+from baserow.contrib.builder.workflow_actions.models import (
+    BuilderWorkflowServiceAction,
+)
+from baserow.contrib.builder.workflow_actions.registries import (
+    builder_workflow_action_type_registry,
+)
 from baserow.core.deferred_callbacks import deferred_callback_context
 from baserow.core.handler import CoreHandler
 from baserow.core.import_export.untrusted_content import defer_untrusted_content_update
@@ -112,6 +118,16 @@ class BuilderApplicationType(ApplicationType):
         return Builder.objects_and_trash.filter(
             published_from__builder__workspace_id=workspace.id
         )
+
+    def get_service_application_lookups(self) -> List[str]:
+        """The data sources and the actions of the pages hold the services."""
+
+        return ["data_source__page__builder"] + [
+            action_type.model_class._meta.get_field("service").related_query_name()
+            + "__page__builder"
+            for action_type in builder_workflow_action_type_registry.get_all()
+            if issubclass(action_type.model_class, BuilderWorkflowServiceAction)
+        ]
 
     def get_formula_examples(self, user, target):
         """Build examples for a builder filter target without invoking a model."""

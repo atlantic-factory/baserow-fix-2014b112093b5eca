@@ -556,6 +556,19 @@ class ApplicationType(
             and self.supports_integration_type(integration_type)
         )
 
+    def get_service_application_lookups(self) -> List[str]:
+        """
+        The lookups from a service to the application of this type it belongs to,
+        one for every model that holds the services of such an application, like
+        `data_source__page__builder` for the data sources of a builder. They tell
+        which applications use an integration, see
+        `IntegrationHandler.get_integration_usage`.
+
+        :return: The lookups, starting from `Service`.
+        """
+
+        return []
+
     def prepare_value_for_db(self, values: dict, instance: "Application | None" = None):
         """
         This function allows you to hook into the moment an application is created or

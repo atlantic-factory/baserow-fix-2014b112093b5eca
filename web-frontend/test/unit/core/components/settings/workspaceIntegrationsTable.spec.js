@@ -2,6 +2,16 @@ import flushPromises from 'flush-promises'
 
 import WorkspaceIntegrationsTable from '@baserow/modules/core/components/settings/integrations/WorkspaceIntegrationsTable'
 import { TestApp } from '@baserow/test/helpers/testApp'
+import en from '@baserow/modules/core/locales/en.json'
+
+const { createI18n } = await vi.importActual('vue-i18n')
+const { t } = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en },
+  missingWarn: false,
+  fallbackWarn: false,
+}).global
 
 const WORKSPACE = { id: 1, name: 'Workspace' }
 const DATABASE_ID = 1
@@ -374,20 +384,15 @@ describe('WorkspaceIntegrationsTable', () => {
     expect(show).toHaveBeenCalled()
   })
 
-  test('deletes an integration once the deletion is confirmed', async () => {
-    testApp.mock
-      .onGet(`application/${SHARED_ID}/integrations/`)
-      .replyOnce(200, [smtpIntegration()])
-      .onDelete('integration/11/')
-      .replyOnce(204)
-    const show = vi.fn()
-    const hide = vi.fn()
+  const deleteMessage = t('workspaceIntegrations.deleteMessage', {
+    name: 'Mail server',
+  })
 
+  /** Opens the delete confirmation of the integration, rendered as text. */
+  const openDeleteConfirmation = async (modalMethods = {}) => {
     const wrapper = await mountTable({
       global: {
-        mocks: {
-          $t: (key, params) => (params?.name ? `${key} ${params.name}` : key),
-        },
+        mocks: { $t: t },
         stubs: {
           Context: contextStub,
           ConfirmModal: {
@@ -395,7 +400,7 @@ describe('WorkspaceIntegrationsTable', () => {
             props: ['message'],
             emits: ['confirm'],
             template: '<div class="confirm-modal">{{ message }}</div>',
-            methods: { show, hide },
+            methods: { show() {}, hide() {}, ...modalMethods },
           },
         },
       },
@@ -404,15 +409,30 @@ describe('WorkspaceIntegrationsTable', () => {
     await flushPromises()
     await wrapper
       .findAll('.context__menu-item-link')
-      .find((link) => link.text() === 'workspaceIntegrations.delete')
+      .find((link) => link.text() === t('workspaceIntegrations.delete'))
       .trigger('click')
     await flushPromises()
+    return wrapper
+  }
+
+  test('deletes an integration once the deletion is confirmed', async () => {
+    testApp.mock
+      .onGet(`application/${SHARED_ID}/integrations/`)
+      .replyOnce(200, [smtpIntegration()])
+      .onGet('integration/11/usage/')
+      .replyOnce(200, { services: 4, user_sources: 0, applications: 2 })
+      .onDelete('integration/11/')
+      .replyOnce(204)
+    const show = vi.fn()
+    const hide = vi.fn()
+
+    const wrapper = await openDeleteConfirmation({ show, hide })
 
     // Nothing is deleted before the confirmation.
     expect(show).toHaveBeenCalled()
     expect(testApp.mock.history.delete).toHaveLength(0)
     expect(wrapper.find('.confirm-modal').text()).toBe(
-      'workspaceIntegrations.deleteMessage Mail server'
+      `Used by 4 services in 2 applications. ${deleteMessage}`
     )
 
     wrapper.findComponent({ name: 'ConfirmModal' }).vm.$emit('confirm')
@@ -422,5 +442,61 @@ describe('WorkspaceIntegrationsTable', () => {
     expect(store.getters['integration/getIntegrations'](shared())).toEqual([])
     expect(hide).toHaveBeenCalled()
     expect(rowNames(wrapper)).toEqual([])
+  })
+
+  test.each([
+    [
+      { services: 1, user_sources: 2, applications: 1 },
+      'Used by 1 service and 2 user sources in 1 application.',
+    ],
+    [
+      { services: 0, user_sources: 1, applications: 1 },
+      'Used by 1 user source in 1 application.',
+    ],
+    [
+      { services: 0, user_sources: 0, applications: 0 },
+      'No service or user source uses this integration.',
+    ],
+  ])(
+    'says what uses the integration before deleting it: %o',
+    async (usage, expected) => {
+      testApp.mock
+        .onGet(`application/${SHARED_ID}/integrations/`)
+        .replyOnce(200, [smtpIntegration()])
+        .onGet('integration/11/usage/')
+        .replyOnce(200, usage)
+
+      const wrapper = await openDeleteConfirmation()
+
+      expect(wrapper.find('.confirm-modal').text()).toBe(
+        `${expected} ${deleteMessage}`
+      )
+    }
+  )
+
+  test('says when what uses the integration is being or cannot be checked', async () => {
+    testApp.dontFailOnErrorResponses()
+    let respond
+    testApp.mock
+      .onGet(`application/${SHARED_ID}/integrations/`)
+      .replyOnce(200, [smtpIntegration()])
+      .onGet('integration/11/usage/')
+      .replyOnce(
+        () =>
+          new Promise((resolve) => {
+            respond = resolve
+          })
+      )
+
+    const wrapper = await openDeleteConfirmation()
+    expect(wrapper.find('.confirm-modal').text()).toBe(
+      `Checking what uses this integration... ${deleteMessage}`
+    )
+
+    respond([500, {}])
+    await flushPromises()
+    expect(wrapper.find('.confirm-modal').text()).toBe(
+      `Could not check what uses this integration. ${deleteMessage}`
+    )
   })
 })
